@@ -13,6 +13,18 @@ variable "github_enterprise_subdomain" {
   type        = string
 }
 
+variable "s3_object_lock_mode" {
+  default     = "COMPLIANCE"
+  description = "The Object Lock retention mode for objects written to the S3 bucket, COMPLIANCE or GOVERNANCE."
+  type        = string
+}
+
+variable "s3_object_lock_retention_days" {
+  default     = 365
+  description = "The number of days Object Lock retains each object written to the S3 bucket."
+  type        = number
+}
+
 variable "tags" {
   default     = {}
   description = "Tags to be applied to all applicable resources."

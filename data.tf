@@ -36,4 +36,39 @@ data "aws_iam_policy_document" "audit_log" {
     effect    = "Allow"
     resources = [format("%s/*", local.s3_bucket_arn)]
   }
+
+  # S3 asks KMS for a data key on behalf of whoever writes an object, so the
+  # role needs the key when the bucket is encrypted with one.
+  dynamic "statement" {
+    for_each = var.s3_kms_key_arn[*]
+
+    content {
+      actions   = ["kms:GenerateDataKey"]
+      effect    = "Allow"
+      resources = [statement.value]
+    }
+  }
+}
+
+data "aws_iam_policy_document" "s3_bucket" {
+  version = "2012-10-17"
+
+  # Requests made over plain HTTP are refused, whoever makes them.
+  statement {
+    actions   = ["s3:*"]
+    effect    = "Deny"
+    resources = [local.s3_bucket_arn, format("%s/*", local.s3_bucket_arn)]
+    sid       = "DenyInsecureTransport"
+
+    condition {
+      test     = "Bool"
+      values   = ["false"]
+      variable = "aws:SecureTransport"
+    }
+
+    principals {
+      identifiers = ["*"]
+      type        = "*"
+    }
+  }
 }

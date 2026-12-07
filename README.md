@@ -24,8 +24,8 @@ GitHub Actions.
 
 The following snippet shows the minimum required configuration to create
 everything GitHub needs to stream the audit log of an enterprise on github.com:
-the OIDC provider, an S3 bucket, and an IAM role that can only write objects to
-that bucket.
+the OIDC provider, an S3 bucket that retains what is written to it, and an IAM
+role that can only write objects to that bucket.
 
 <!-- x-release-please-start-version -->
 
@@ -65,6 +65,51 @@ Use **Check endpoint** to confirm that GitHub can write to the bucket before
 saving. GitHub then writes gzipped JSON objects to the bucket under keys in the
 format `YYYY/MM/DD/HH/MM/<uuid>.json.log.gz`.
 
+#### Protecting the audit log
+
+An audit log is only worth keeping if it cannot be quietly changed, so the
+bucket is created to be written once and read many times. It is versioned, and
+[S3 Object Lock] retains every object GitHub writes, for 365 days in compliance
+mode by default. Until the retention of an object has ended it cannot be
+overwritten or deleted, not by GitHub, not by an administrator, and not by the
+root user of the account. An overwrite or a delete only adds a new version or a
+delete marker on top of the original, which stays where it was.
+
+The bucket also blocks all public access, has access control lists disabled,
+refuses requests that are not made over TLS, and is encrypted at rest, with keys
+managed by S3 unless `s3_kms_key_arn` is set.
+
+The retention can be changed with `s3_object_lock_mode` and
+`s3_object_lock_retention_days`, and the bucket can be given an exact name with
+`s3_bucket_name`, or a unique name beginning with `s3_bucket_prefix`, rather
+than one beginning with `github-audit-log-`.
+
+<!-- x-release-please-start-version -->
+
+```terraform
+module "oidc_github_audit_log" {
+  source  = "unfunco/oidc-github-audit-log/aws"
+  version = "0.1.0"
+
+  enterprise_slug               = "acme"
+  s3_bucket_name                = "acme-github-audit-log"
+  s3_object_lock_retention_days = 2557
+}
+```
+
+<!-- x-release-please-end -->
+
+> [!WARNING]
+> Compliance mode cannot be undone. The retention of an object that has been
+> written cannot be shortened or removed, so the bucket cannot be emptied,
+> destroyed or renamed until the retention of every object in it has ended.
+> Set `s3_object_lock_mode` to `GOVERNANCE` and `s3_object_lock_retention_days`
+> to `1` while you are trying the module out, principals that are allowed
+> `s3:BypassGovernanceRetention` can then delete what GitHub has written.
+
+A change to the retention only applies to objects written after it, the
+retention of an object is fixed when it is written.
+
 #### Enterprise Cloud with data residency
 
 For GitHub Enterprise Cloud with data residency, set
@@ -96,24 +141,35 @@ enterprise.
 
 ### Resources
 
-| Name                                                                                                                                                     | Type        |
-|----------------------------------------------------------------------------------------------------------------------------------------------------------|-------------|
-| [aws_iam_openid_connect_provider.github](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_openid_connect_provider)        | resource    |
-| [aws_iam_role.github](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role)                                              | resource    |
-| [aws_iam_role_policy.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy)                             | resource    |
-| [aws_s3_bucket.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket)                                         | resource    |
-| [aws_s3_bucket_public_access_block.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_public_access_block) | resource    |
-| [aws_iam_policy_document.assume_role](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document)                | data source |
-| [aws_iam_policy_document.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document)                  | data source |
+| Name                                                                                                                                                                                       | Type        |
+|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------|
+| [aws_iam_openid_connect_provider.github](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_openid_connect_provider)                                          | resource    |
+| [aws_iam_role.github](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role)                                                                                | resource    |
+| [aws_iam_role_policy.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy)                                                               | resource    |
+| [aws_s3_bucket.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket)                                                                           | resource    |
+| [aws_s3_bucket_object_lock_configuration.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_object_lock_configuration)                       | resource    |
+| [aws_s3_bucket_ownership_controls.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_ownership_controls)                                     | resource    |
+| [aws_s3_bucket_policy.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_policy)                                                             | resource    |
+| [aws_s3_bucket_public_access_block.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_public_access_block)                                   | resource    |
+| [aws_s3_bucket_server_side_encryption_configuration.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_server_side_encryption_configuration) | resource    |
+| [aws_s3_bucket_versioning.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_versioning)                                                     | resource    |
+| [aws_iam_policy_document.assume_role](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document)                                                  | data source |
+| [aws_iam_policy_document.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document)                                                    | data source |
+| [aws_iam_policy_document.s3_bucket](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document)                                                    | data source |
 
 ### Inputs
 
-| Name                        | Description                                                                                                                                                                                   | Type          | Default            | Required |
-|-----------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------|--------------------|:--------:|
-| enterprise_slug             | Slug of the GitHub enterprise on github.com whose audit log will be streamed (e.g. acme for github.com/enterprises/acme). Case-sensitive. Leave empty when using github_enterprise_subdomain. | `string`      | `""`               |    no    |
-| github_enterprise_subdomain | GitHub Enterprise Cloud data residency subdomain (e.g. acme for acme.ghe.com). Leave empty to use github.com.                                                                                 | `string`      | `""`               |    no    |
-| iam_role_name               | The name of the IAM role to be created and made assumable by GitHub audit log streaming.                                                                                                      | `string`      | `"GitHubAuditLog"` |    no    |
-| tags                        | Tags to be applied to all applicable resources.                                                                                                                                               | `map(string)` | `{}`               |    no    |
+| Name                          | Description                                                                                                                                                                                                                                                          | Type          | Default            | Required |
+|-------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------|--------------------|:--------:|
+| enterprise_slug               | Slug of the GitHub enterprise on github.com whose audit log will be streamed (e.g. acme for github.com/enterprises/acme). Case-sensitive. Leave empty when using github_enterprise_subdomain.                                                                        | `string`      | `""`               |    no    |
+| github_enterprise_subdomain   | GitHub Enterprise Cloud data residency subdomain (e.g. acme for acme.ghe.com). Leave empty to use github.com.                                                                                                                                                        | `string`      | `""`               |    no    |
+| iam_role_name                 | The name of the IAM role to be created and made assumable by GitHub audit log streaming.                                                                                                                                                                             | `string`      | `"GitHubAuditLog"` |    no    |
+| s3_bucket_name                | The name of the S3 bucket to be created to receive the audit log. Conflicts with s3_bucket_prefix. Leave both unset for a unique name beginning with github-audit-log-.                                                                                              | `string`      | `null`             |    no    |
+| s3_bucket_prefix              | Creates a unique name for the S3 bucket beginning with the given prefix. Conflicts with s3_bucket_name.                                                                                                                                                              | `string`      | `null`             |    no    |
+| s3_kms_key_arn                | The ARN of a KMS key to encrypt the audit log with, the IAM role is allowed to generate data keys from it. Leave unset to encrypt with keys managed by S3.                                                                                                           | `string`      | `null`             |    no    |
+| s3_object_lock_mode           | The Object Lock retention mode for objects written to the S3 bucket. In COMPLIANCE mode nobody, not even the root user, can delete or overwrite an object version before its retention ends. In GOVERNANCE mode principals allowed s3:BypassGovernanceRetention can. | `string`      | `"COMPLIANCE"`     |    no    |
+| s3_object_lock_retention_days | The number of days Object Lock retains each object written to the S3 bucket. In COMPLIANCE mode the retention of an object that has been written cannot be shortened or removed.                                                                                     | `number`      | `365`              |    no    |
+| tags                          | Tags to be applied to all applicable resources.                                                                                                                                                                                                                      | `map(string)` | `{}`               |    no    |
 
 ### Outputs
 
@@ -141,6 +197,7 @@ pull request is merged, a new release will be created.
 - [Streaming the audit log for your enterprise]
 - [S3 audit log streaming with OpenID Connect expands to GHE.com]
 - [Creating OpenID Connect (OIDC) identity providers]
+- [Locking objects with Object Lock]
 
 ## License
 
@@ -150,9 +207,11 @@ Made available under the terms of the [MIT License].
 [conventional commit]: https://www.conventionalcommits.org
 [creating openid connect (oidc) identity providers]: https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_create_oidc.html
 [daniel morris]: https://unfun.co
+[locking objects with object lock]: https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html
 [mit license]: LICENSE.md
 [release please]: https://github.com/googleapis/release-please
 [s3 audit log streaming with openid connect expands to ghe.com]: https://github.blog/changelog/2026-11-19-s3-audit-log-streaming-with-openid-connect-expands-to-ghe-com/
+[s3 object lock]: https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html
 [streaming the audit log for your enterprise]: https://docs.github.com/en/enterprise-cloud@latest/admin/monitoring-activity-in-your-enterprise/reviewing-audit-logs-for-your-enterprise/streaming-the-audit-log-for-your-enterprise#setting-up-streaming-to-s3-with-openid-connect
 [terraform]: https://www.terraform.io
 [unfunco/oidc-github]: https://github.com/unfunco/terraform-aws-oidc-github

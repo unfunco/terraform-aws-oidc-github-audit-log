@@ -13,3 +13,16 @@ terraform apply -var enterprise_slug=acme
 ```
 
 The outputs are the three values GitHub asks for when configuring the stream.
+
+Every object GitHub writes is retained by S3 Object Lock, for 365 days in
+compliance mode unless told otherwise, and compliance mode cannot be undone:
+once GitHub has written to the bucket it cannot be emptied or destroyed until
+that retention has ended. To try the example and be able to remove it again,
+use governance mode and a short retention.
+
+```sh
+terraform apply \
+  -var enterprise_slug=acme \
+  -var s3_object_lock_mode=GOVERNANCE \
+  -var s3_object_lock_retention_days=1
+```

@@ -10,8 +10,11 @@ locals {
 module "oidc_github_audit_log" {
   source = "../.."
 
-  enterprise_slug             = var.enterprise_slug
-  github_enterprise_subdomain = var.github_enterprise_subdomain
-  iam_role_name               = "GitHubAuditLog"
-  tags                        = local.default_tags
+  enterprise_slug               = var.enterprise_slug
+  github_enterprise_subdomain   = var.github_enterprise_subdomain
+  iam_role_name                 = "GitHubAuditLog"
+  s3_bucket_prefix              = "github-audit-log-"
+  s3_object_lock_mode           = var.s3_object_lock_mode
+  s3_object_lock_retention_days = var.s3_object_lock_retention_days
+  tags                          = local.default_tags
 }
