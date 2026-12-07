@@ -71,6 +71,8 @@ For GitHub Enterprise Cloud with data residency, set
 `github_enterprise_subdomain` to the label before `.ghe.com` (for example,
 `acme` for `acme.ghe.com`) and leave `enterprise_slug` empty.
 
+<!-- x-release-please-start-version -->
+
 ```terraform
 module "oidc_github_audit_log" {
   source  = "unfunco/oidc-github-audit-log/aws"
@@ -79,6 +81,8 @@ module "oidc_github_audit_log" {
   github_enterprise_subdomain = "acme"
 }
 ```
+
+<!-- x-release-please-end -->
 
 GitHub uses the same issuer for github.com and GHE.com, only the subject in the
 trust policy of the IAM role differs, `https://acme.ghe.com` rather than
