@@ -48,8 +48,48 @@ resource "aws_iam_role_policy" "audit_log" {
 }
 
 resource "aws_s3_bucket" "audit_log" {
-  bucket_prefix = "github-audit-log-"
+  bucket        = var.s3_bucket_name
+  bucket_prefix = var.s3_bucket_name == null ? coalesce(var.s3_bucket_prefix, "github-audit-log-") : null
   tags          = var.tags
+}
+
+# The audit log is write once, read many. Every object GitHub writes is
+# retained from the moment it is written, the retention applies to the object
+# version and so an overwrite or a delete leaves the original in place.
+resource "aws_s3_bucket_object_lock_configuration" "audit_log" {
+  # Object Lock can only be enabled on a versioned bucket, referring to the
+  # bucket through the versioning resource orders the two. It is enabled here
+  # rather than on the bucket so that an existing bucket is not replaced.
+  bucket = aws_s3_bucket_versioning.audit_log.bucket
+
+  rule {
+    default_retention {
+      days = var.s3_object_lock_retention_days
+      mode = var.s3_object_lock_mode
+    }
+  }
+}
+
+# Access control lists are disabled, access to the bucket is governed by
+# policies alone and every object is owned by the account that owns the bucket.
+resource "aws_s3_bucket_ownership_controls" "audit_log" {
+  bucket = aws_s3_bucket.audit_log.id
+
+  rule {
+    object_ownership = "BucketOwnerEnforced"
+  }
+
+  # S3 rejects a change to the ownership controls, the policy or the public
+  # access block of a bucket while another of them is in progress, so the three
+  # are applied one after another.
+  depends_on = [aws_s3_bucket_policy.audit_log]
+}
+
+resource "aws_s3_bucket_policy" "audit_log" {
+  bucket = aws_s3_bucket.audit_log.id
+  policy = data.aws_iam_policy_document.s3_bucket.json
+
+  depends_on = [aws_s3_bucket_public_access_block.audit_log]
 }
 
 resource "aws_s3_bucket_public_access_block" "audit_log" {
@@ -58,4 +98,25 @@ resource "aws_s3_bucket_public_access_block" "audit_log" {
   bucket                  = aws_s3_bucket.audit_log.id
   ignore_public_acls      = true
   restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "audit_log" {
+  bucket = aws_s3_bucket.audit_log.id
+
+  rule {
+    bucket_key_enabled = var.s3_kms_key_arn != null
+
+    apply_server_side_encryption_by_default {
+      kms_master_key_id = var.s3_kms_key_arn
+      sse_algorithm     = var.s3_kms_key_arn != null ? "aws:kms" : "AES256"
+    }
+  }
+}
+
+resource "aws_s3_bucket_versioning" "audit_log" {
+  bucket = aws_s3_bucket.audit_log.id
+
+  versioning_configuration {
+    status = "Enabled"
+  }
 }

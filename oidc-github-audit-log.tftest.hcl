@@ -237,6 +237,301 @@ run "s3_bucket_blocks_public_access" {
   }
 }
 
+run "iam_role_policy_allows_data_keys_from_kms_key" {
+  variables {
+    enterprise_slug = "unfunco"
+    s3_kms_key_arn  = "arn:aws:kms:eu-west-1:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+  }
+
+  command = plan
+
+  assert {
+    condition     = length(jsondecode(data.aws_iam_policy_document.audit_log.json).Statement) == 2
+    error_message = "IAM role policy should contain a statement for the bucket and a statement for the KMS key"
+  }
+
+  assert {
+    condition     = jsondecode(data.aws_iam_policy_document.audit_log.json).Statement[1].Action == "kms:GenerateDataKey"
+    error_message = "IAM role policy should only allow kms:GenerateDataKey on the KMS key"
+  }
+
+  assert {
+    condition     = jsondecode(data.aws_iam_policy_document.audit_log.json).Statement[1].Resource == "arn:aws:kms:eu-west-1:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+    error_message = "IAM role policy should be scoped to the given KMS key"
+  }
+}
+
+run "s3_bucket_name_is_generated_by_default" {
+  variables {
+    enterprise_slug = "unfunco"
+  }
+
+  command = plan
+
+  assert {
+    condition     = aws_s3_bucket.audit_log.bucket_prefix == "github-audit-log-"
+    error_message = "S3 bucket should be given a unique name beginning with github-audit-log- by default"
+  }
+}
+
+run "s3_bucket_name_can_be_set" {
+  variables {
+    enterprise_slug = "unfunco"
+    s3_bucket_name  = "unfunco-audit-log"
+  }
+
+  command = plan
+
+  assert {
+    condition     = aws_s3_bucket.audit_log.bucket == "unfunco-audit-log"
+    error_message = "S3 bucket should be given the exact name that was set"
+  }
+
+  assert {
+    condition     = output.s3_bucket_name == "unfunco-audit-log"
+    error_message = "S3 bucket name output should expose the name that was set"
+  }
+}
+
+run "s3_bucket_prefix_can_be_set" {
+  variables {
+    enterprise_slug  = "unfunco"
+    s3_bucket_prefix = "unfunco-audit-log-"
+  }
+
+  command = plan
+
+  assert {
+    condition     = aws_s3_bucket.audit_log.bucket_prefix == "unfunco-audit-log-"
+    error_message = "S3 bucket should be given a unique name beginning with the prefix that was set"
+  }
+}
+
+run "s3_bucket_name_conflicts_with_prefix" {
+  variables {
+    enterprise_slug  = "unfunco"
+    s3_bucket_name   = "unfunco-audit-log"
+    s3_bucket_prefix = "unfunco-audit-log-"
+  }
+
+  command = plan
+
+  expect_failures = [var.s3_bucket_name]
+}
+
+run "s3_bucket_name_rejects_invalid_names" {
+  variables {
+    enterprise_slug = "unfunco"
+    s3_bucket_name  = "Unfunco_Audit_Log"
+  }
+
+  command = plan
+
+  expect_failures = [var.s3_bucket_name]
+}
+
+run "s3_bucket_prefix_rejects_prefixes_too_long_for_unique_suffix" {
+  variables {
+    enterprise_slug  = "unfunco"
+    s3_bucket_prefix = "unfunco-github-enterprise-audit-log-eu-"
+  }
+
+  command = plan
+
+  expect_failures = [var.s3_bucket_prefix]
+}
+
+run "s3_bucket_is_versioned" {
+  variables {
+    enterprise_slug = "unfunco"
+  }
+
+  command = plan
+
+  assert {
+    condition     = aws_s3_bucket_versioning.audit_log.versioning_configuration[0].status == "Enabled"
+    error_message = "S3 bucket should be versioned, Object Lock depends on it"
+  }
+}
+
+run "s3_bucket_retains_objects_in_compliance_mode_by_default" {
+  variables {
+    enterprise_slug = "unfunco"
+  }
+
+  command = plan
+
+  assert {
+    condition     = aws_s3_bucket_object_lock_configuration.audit_log.object_lock_enabled == "Enabled"
+    error_message = "S3 bucket should have Object Lock enabled"
+  }
+
+  assert {
+    condition     = aws_s3_bucket_object_lock_configuration.audit_log.rule[0].default_retention[0].mode == "COMPLIANCE"
+    error_message = "S3 bucket should retain objects in compliance mode by default"
+  }
+
+  assert {
+    condition     = aws_s3_bucket_object_lock_configuration.audit_log.rule[0].default_retention[0].days == 365
+    error_message = "S3 bucket should retain objects for 365 days by default"
+  }
+}
+
+run "s3_object_lock_retention_can_be_set" {
+  variables {
+    enterprise_slug               = "unfunco"
+    s3_object_lock_mode           = "GOVERNANCE"
+    s3_object_lock_retention_days = 2557
+  }
+
+  command = plan
+
+  assert {
+    condition     = aws_s3_bucket_object_lock_configuration.audit_log.rule[0].default_retention[0].mode == "GOVERNANCE"
+    error_message = "S3 bucket should retain objects in the mode that was set"
+  }
+
+  assert {
+    condition     = aws_s3_bucket_object_lock_configuration.audit_log.rule[0].default_retention[0].days == 2557
+    error_message = "S3 bucket should retain objects for the number of days that was set"
+  }
+}
+
+run "s3_object_lock_mode_rejects_unknown_modes" {
+  variables {
+    enterprise_slug     = "unfunco"
+    s3_object_lock_mode = "governance"
+  }
+
+  command = plan
+
+  expect_failures = [var.s3_object_lock_mode]
+}
+
+run "s3_object_lock_retention_rejects_zero_days" {
+  variables {
+    enterprise_slug               = "unfunco"
+    s3_object_lock_retention_days = 0
+  }
+
+  command = plan
+
+  expect_failures = [var.s3_object_lock_retention_days]
+}
+
+run "s3_object_lock_retention_rejects_part_days" {
+  variables {
+    enterprise_slug               = "unfunco"
+    s3_object_lock_retention_days = 1.5
+  }
+
+  command = plan
+
+  expect_failures = [var.s3_object_lock_retention_days]
+}
+
+run "s3_bucket_is_encrypted_with_s3_managed_keys_by_default" {
+  variables {
+    enterprise_slug = "unfunco"
+  }
+
+  command = plan
+
+  assert {
+    condition     = one(aws_s3_bucket_server_side_encryption_configuration.audit_log.rule).apply_server_side_encryption_by_default[0].sse_algorithm == "AES256"
+    error_message = "S3 bucket should be encrypted with keys managed by S3 by default"
+  }
+
+  assert {
+    condition     = !one(aws_s3_bucket_server_side_encryption_configuration.audit_log.rule).bucket_key_enabled
+    error_message = "S3 bucket should not use a bucket key without a KMS key"
+  }
+}
+
+run "s3_bucket_can_be_encrypted_with_kms_key" {
+  variables {
+    enterprise_slug = "unfunco"
+    s3_kms_key_arn  = "arn:aws:kms:eu-west-1:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+  }
+
+  command = plan
+
+  assert {
+    condition     = one(aws_s3_bucket_server_side_encryption_configuration.audit_log.rule).apply_server_side_encryption_by_default[0].sse_algorithm == "aws:kms"
+    error_message = "S3 bucket should be encrypted with KMS when a key is given"
+  }
+
+  assert {
+    condition     = one(aws_s3_bucket_server_side_encryption_configuration.audit_log.rule).apply_server_side_encryption_by_default[0].kms_master_key_id == "arn:aws:kms:eu-west-1:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"
+    error_message = "S3 bucket should be encrypted with the KMS key that was given"
+  }
+
+  assert {
+    condition     = one(aws_s3_bucket_server_side_encryption_configuration.audit_log.rule).bucket_key_enabled
+    error_message = "S3 bucket should use a bucket key to reduce requests to KMS"
+  }
+}
+
+run "s3_kms_key_rejects_aliases" {
+  variables {
+    enterprise_slug = "unfunco"
+    s3_kms_key_arn  = "alias/audit-log"
+  }
+
+  command = plan
+
+  expect_failures = [var.s3_kms_key_arn]
+}
+
+run "s3_bucket_disables_access_control_lists" {
+  variables {
+    enterprise_slug = "unfunco"
+  }
+
+  command = plan
+
+  assert {
+    condition     = aws_s3_bucket_ownership_controls.audit_log.rule[0].object_ownership == "BucketOwnerEnforced"
+    error_message = "S3 bucket should enforce bucket owner ownership, which disables access control lists"
+  }
+}
+
+run "s3_bucket_policy_denies_insecure_transport" {
+  variables {
+    enterprise_slug = "unfunco"
+  }
+
+  command = plan
+
+  assert {
+    condition     = length(jsondecode(data.aws_iam_policy_document.s3_bucket.json).Statement) == 1
+    error_message = "S3 bucket policy should contain a single statement"
+  }
+
+  assert {
+    condition     = jsondecode(data.aws_iam_policy_document.s3_bucket.json).Statement[0].Effect == "Deny"
+    error_message = "S3 bucket policy should deny rather than allow"
+  }
+
+  assert {
+    condition     = jsondecode(data.aws_iam_policy_document.s3_bucket.json).Statement[0].Principal == "*"
+    error_message = "S3 bucket policy should apply to every principal"
+  }
+
+  assert {
+    condition     = jsondecode(data.aws_iam_policy_document.s3_bucket.json).Statement[0].Condition.Bool["aws:SecureTransport"] == "false"
+    error_message = "S3 bucket policy should only deny requests that are not made over TLS"
+  }
+
+  assert {
+    condition = toset(jsondecode(data.aws_iam_policy_document.s3_bucket.json).Statement[0].Resource) == toset([
+      "arn:aws:s3:::github-audit-log-20261121000000000000000001",
+      "arn:aws:s3:::github-audit-log-20261121000000000000000001/*",
+    ])
+    error_message = "S3 bucket policy should cover the bucket and the objects in it"
+  }
+}
+
 run "tags_are_applied_to_all_taggable_resources" {
   variables {
     enterprise_slug = "unfunco"
