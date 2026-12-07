@@ -1,9 +1,15 @@
 name: CI
 
+concurrency:
+  cancel-in-progress: false
+  group: ci
+
 on:
   push:
-    branches:
-    - main
+    branches: [ main ]
+
+permissions:
+  contents: read
 
 jobs:
   verify:
@@ -14,7 +20,6 @@ jobs:
 
   release:
     name: Release?
-    if: github.repository != 'unfunco/template-terraform-aws-module'
     needs: [ verify ]
     permissions:
       contents: write

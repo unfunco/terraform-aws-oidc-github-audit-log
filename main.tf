@@ -24,48 +24,38 @@ locals {
   # The policy documents refer to these ARNs through local values, a data
   # source that refers directly to a managed resource is not read until that
   # resource has no pending changes, which would hide the policies from plans.
-  oidc_provider_arn = var.create ? aws_iam_openid_connect_provider.github[0].arn : ""
-  s3_bucket_arn     = var.create ? aws_s3_bucket.audit_log[0].arn : ""
+  oidc_provider_arn = aws_iam_openid_connect_provider.github.arn
+  s3_bucket_arn     = aws_s3_bucket.audit_log.arn
 }
 
 resource "aws_iam_openid_connect_provider" "github" {
-  count = var.create ? 1 : 0
-
   client_id_list = [local.oidc_audience]
   tags           = var.tags
   url            = local.oidc_provider_url
 }
 
 resource "aws_iam_role" "github" {
-  count = var.create ? 1 : 0
-
-  assume_role_policy = data.aws_iam_policy_document.assume_role[0].json
+  assume_role_policy = data.aws_iam_policy_document.assume_role.json
   description        = "Assumed by GitHub to stream the enterprise audit log to S3."
   name               = var.iam_role_name
   tags               = var.tags
 }
 
 resource "aws_iam_role_policy" "audit_log" {
-  count = var.create ? 1 : 0
-
   name   = "AuditLogStreaming"
-  policy = data.aws_iam_policy_document.audit_log[0].json
-  role   = aws_iam_role.github[0].id
+  policy = data.aws_iam_policy_document.audit_log.json
+  role   = aws_iam_role.github.id
 }
 
 resource "aws_s3_bucket" "audit_log" {
-  count = var.create ? 1 : 0
-
   bucket_prefix = "github-audit-log-"
   tags          = var.tags
 }
 
 resource "aws_s3_bucket_public_access_block" "audit_log" {
-  count = var.create ? 1 : 0
-
   block_public_acls       = true
   block_public_policy     = true
-  bucket                  = aws_s3_bucket.audit_log[0].id
+  bucket                  = aws_s3_bucket.audit_log.id
   ignore_public_acls      = true
   restrict_public_buckets = true
 }
