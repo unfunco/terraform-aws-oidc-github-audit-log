@@ -1,12 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Daniel Morris <daniel@honestempire.com>
 // SPDX-License-Identifier: MIT
 
-variable "create" {
-  default     = true
-  description = "Enable/disable the creation of all resources."
-  type        = bool
-}
-
 variable "enterprise_slug" {
   default     = ""
   description = "Slug of the GitHub enterprise on github.com whose audit log will be streamed (e.g. acme for github.com/enterprises/acme). Case-sensitive. Leave empty when using github_enterprise_subdomain."
@@ -19,7 +13,7 @@ variable "enterprise_slug" {
   }
 
   validation {
-    condition     = !var.create || (var.enterprise_slug != "") != (var.github_enterprise_subdomain != "")
+    condition     = (var.enterprise_slug != "") != (var.github_enterprise_subdomain != "")
     error_message = "Exactly one of enterprise_slug or github_enterprise_subdomain must be set."
   }
 }

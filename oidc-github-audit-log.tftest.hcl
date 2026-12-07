@@ -39,73 +39,12 @@ override_resource {
   }
 }
 
-run "create_nothing" {
-  variables {
-    create = false
-  }
-
-  command = plan
-
-  assert {
-    condition     = length(aws_iam_openid_connect_provider.github) == 0
-    error_message = "OIDC provider was created when it should not have been"
-  }
-
-  assert {
-    condition     = length(aws_iam_role.github) == 0
-    error_message = "IAM role was created when it should not have been"
-  }
-
-  assert {
-    condition     = length(aws_iam_role_policy.audit_log) == 0
-    error_message = "IAM role policy was created when it should not have been"
-  }
-
-  assert {
-    condition     = length(aws_s3_bucket.audit_log) == 0
-    error_message = "S3 bucket was created when it should not have been"
-  }
-
-  assert {
-    condition     = length(aws_s3_bucket_public_access_block.audit_log) == 0
-    error_message = "S3 bucket public access block was created when it should not have been"
-  }
-
-  assert {
-    condition = alltrue([
-      output.iam_role_arn == "",
-      output.iam_role_name == "",
-      output.oidc_provider_arn == "",
-      output.oidc_provider_url == "",
-      output.s3_bucket_arn == "",
-      output.s3_bucket_name == "",
-      output.s3_bucket_region == "",
-    ])
-    error_message = "Outputs should be empty when nothing is created"
-  }
-}
-
-run "create_everything" {
+run "resources_are_created" {
   variables {
     enterprise_slug = "unfunco"
   }
 
   command = plan
-
-  assert {
-    condition     = length(aws_iam_openid_connect_provider.github) == 1
-    error_message = "OIDC provider was not created when it should have been"
-  }
-
-  assert {
-    condition     = length(aws_iam_role.github) == 1
-    error_message = "IAM role was not created when it should have been"
-  }
-
-  assert {
-    condition     = length(aws_s3_bucket.audit_log) == 1
-    error_message = "S3 bucket was not created when it should have been"
-  }
 
   assert {
     condition     = output.iam_role_arn == "arn:aws:iam::123456789012:role/GitHubAuditLog"
@@ -141,7 +80,7 @@ run "oidc_provider_uses_audit_log_issuer" {
   }
 
   assert {
-    condition     = toset(aws_iam_openid_connect_provider.github[0].client_id_list) == toset(["sts.amazonaws.com"])
+    condition     = toset(aws_iam_openid_connect_provider.github.client_id_list) == toset(["sts.amazonaws.com"])
     error_message = "OIDC provider should only accept the sts.amazonaws.com audience"
   }
 }
@@ -154,22 +93,22 @@ run "assume_role_policy_trusts_oidc_provider" {
   command = plan
 
   assert {
-    condition     = length(jsondecode(data.aws_iam_policy_document.assume_role[0].json).Statement) == 1
+    condition     = length(jsondecode(data.aws_iam_policy_document.assume_role.json).Statement) == 1
     error_message = "Assume role policy should contain a single statement"
   }
 
   assert {
-    condition     = jsondecode(data.aws_iam_policy_document.assume_role[0].json).Statement[0].Action == "sts:AssumeRoleWithWebIdentity"
+    condition     = jsondecode(data.aws_iam_policy_document.assume_role.json).Statement[0].Action == "sts:AssumeRoleWithWebIdentity"
     error_message = "Assume role policy should only allow sts:AssumeRoleWithWebIdentity"
   }
 
   assert {
-    condition     = jsondecode(data.aws_iam_policy_document.assume_role[0].json).Statement[0].Principal.Federated == output.oidc_provider_arn
+    condition     = jsondecode(data.aws_iam_policy_document.assume_role.json).Statement[0].Principal.Federated == output.oidc_provider_arn
     error_message = "Assume role policy should trust the created OIDC provider"
   }
 
   assert {
-    condition     = jsondecode(data.aws_iam_policy_document.assume_role[0].json).Statement[0].Condition.StringEquals["oidc-configuration.audit-log.githubusercontent.com:aud"] == "sts.amazonaws.com"
+    condition     = jsondecode(data.aws_iam_policy_document.assume_role.json).Statement[0].Condition.StringEquals["oidc-configuration.audit-log.githubusercontent.com:aud"] == "sts.amazonaws.com"
     error_message = "Audience claim should be restricted to sts.amazonaws.com"
   }
 }
@@ -182,7 +121,7 @@ run "sub_claim_uses_enterprise_slug" {
   command = plan
 
   assert {
-    condition     = jsondecode(data.aws_iam_policy_document.assume_role[0].json).Statement[0].Condition.StringEquals["oidc-configuration.audit-log.githubusercontent.com:sub"] == "https://github.com/Octo-Enterprise"
+    condition     = jsondecode(data.aws_iam_policy_document.assume_role.json).Statement[0].Condition.StringEquals["oidc-configuration.audit-log.githubusercontent.com:sub"] == "https://github.com/Octo-Enterprise"
     error_message = "Sub claim should be the github.com enterprise URL with the case of the slug preserved"
   }
 }
@@ -195,7 +134,7 @@ run "sub_claim_uses_data_residency_subdomain" {
   command = plan
 
   assert {
-    condition     = jsondecode(data.aws_iam_policy_document.assume_role[0].json).Statement[0].Condition.StringEquals["oidc-configuration.audit-log.githubusercontent.com:sub"] == "https://acme.ghe.com"
+    condition     = jsondecode(data.aws_iam_policy_document.assume_role.json).Statement[0].Condition.StringEquals["oidc-configuration.audit-log.githubusercontent.com:sub"] == "https://acme.ghe.com"
     error_message = "Sub claim should be the GHE.com tenant URL without an enterprise slug path"
   }
 
@@ -205,7 +144,7 @@ run "sub_claim_uses_data_residency_subdomain" {
   }
 
   assert {
-    condition     = jsondecode(data.aws_iam_policy_document.assume_role[0].json).Statement[0].Condition.StringEquals["oidc-configuration.audit-log.githubusercontent.com:aud"] == "sts.amazonaws.com"
+    condition     = jsondecode(data.aws_iam_policy_document.assume_role.json).Statement[0].Condition.StringEquals["oidc-configuration.audit-log.githubusercontent.com:aud"] == "sts.amazonaws.com"
     error_message = "Data residency should keep the audience claim restricted to sts.amazonaws.com"
   }
 }
@@ -265,17 +204,17 @@ run "iam_role_policy_only_allows_writing_objects" {
   command = plan
 
   assert {
-    condition     = length(jsondecode(data.aws_iam_policy_document.audit_log[0].json).Statement) == 1
+    condition     = length(jsondecode(data.aws_iam_policy_document.audit_log.json).Statement) == 1
     error_message = "IAM role policy should contain a single statement"
   }
 
   assert {
-    condition     = jsondecode(data.aws_iam_policy_document.audit_log[0].json).Statement[0].Action == "s3:PutObject"
+    condition     = jsondecode(data.aws_iam_policy_document.audit_log.json).Statement[0].Action == "s3:PutObject"
     error_message = "IAM role policy should only allow s3:PutObject"
   }
 
   assert {
-    condition     = jsondecode(data.aws_iam_policy_document.audit_log[0].json).Statement[0].Resource == "arn:aws:s3:::github-audit-log-20261121000000000000000001/*"
+    condition     = jsondecode(data.aws_iam_policy_document.audit_log.json).Statement[0].Resource == "arn:aws:s3:::github-audit-log-20261121000000000000000001/*"
     error_message = "IAM role policy should be scoped to the objects in the created bucket"
   }
 }
@@ -289,10 +228,10 @@ run "s3_bucket_blocks_public_access" {
 
   assert {
     condition = alltrue([
-      aws_s3_bucket_public_access_block.audit_log[0].block_public_acls,
-      aws_s3_bucket_public_access_block.audit_log[0].block_public_policy,
-      aws_s3_bucket_public_access_block.audit_log[0].ignore_public_acls,
-      aws_s3_bucket_public_access_block.audit_log[0].restrict_public_buckets,
+      aws_s3_bucket_public_access_block.audit_log.block_public_acls,
+      aws_s3_bucket_public_access_block.audit_log.block_public_policy,
+      aws_s3_bucket_public_access_block.audit_log.ignore_public_acls,
+      aws_s3_bucket_public_access_block.audit_log.restrict_public_buckets,
     ])
     error_message = "S3 bucket should block all forms of public access"
   }
@@ -309,17 +248,17 @@ run "tags_are_applied_to_all_taggable_resources" {
   command = plan
 
   assert {
-    condition     = aws_iam_openid_connect_provider.github[0].tags["Environment"] == "test"
+    condition     = aws_iam_openid_connect_provider.github.tags["Environment"] == "test"
     error_message = "Tags should be applied to the OIDC provider"
   }
 
   assert {
-    condition     = aws_iam_role.github[0].tags["Environment"] == "test"
+    condition     = aws_iam_role.github.tags["Environment"] == "test"
     error_message = "Tags should be applied to the IAM role"
   }
 
   assert {
-    condition     = aws_s3_bucket.audit_log[0].tags["Environment"] == "test"
+    condition     = aws_s3_bucket.audit_log.tags["Environment"] == "test"
     error_message = "Tags should be applied to the S3 bucket"
   }
 }

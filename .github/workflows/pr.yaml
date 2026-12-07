@@ -1,7 +1,14 @@
 name: PR
 
+concurrency:
+  cancel-in-progress: true
+  group: pr-${{ github.event.pull_request.number }}
+
 on:
   pull_request: { }
+
+permissions:
+  contents: read
 
 jobs:
   verify:

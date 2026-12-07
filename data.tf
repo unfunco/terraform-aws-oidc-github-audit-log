@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: MIT
 
 data "aws_iam_policy_document" "assume_role" {
-  count = var.create ? 1 : 0
-
   version = "2012-10-17"
 
   statement {
@@ -30,8 +28,6 @@ data "aws_iam_policy_document" "assume_role" {
 }
 
 data "aws_iam_policy_document" "audit_log" {
-  count = var.create ? 1 : 0
-
   version = "2012-10-17"
 
   # GitHub only writes objects, it never reads them back or lists the bucket.
