@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/unfunco/terraform-aws-oidc-github-audit-log/compare/v0.1.0...v0.1.1) (2026-12-12)
+
+
+### ⚙️ Continuous integration
+
+* Label PRs on pull_request instead of pull_request_target ([#7](https://github.com/unfunco/terraform-aws-oidc-github-audit-log/issues/7)) ([9fc9e81](https://github.com/unfunco/terraform-aws-oidc-github-audit-log/commit/9fc9e814abb12c64f01a18282e5f3a623a882dd4))
+
 ## 0.1.0 (2026-12-07)
 
 
