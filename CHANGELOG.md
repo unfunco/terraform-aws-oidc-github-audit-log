@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/unfunco/terraform-aws-oidc-github-audit-log/compare/v0.2.0...v0.2.1) (2027-01-01)
+
+
+### ⚙️ Continuous integration
+
+* Standardise Dependabot configuration ([#11](https://github.com/unfunco/terraform-aws-oidc-github-audit-log/issues/11)) ([67f5919](https://github.com/unfunco/terraform-aws-oidc-github-audit-log/commit/67f59198da6215995ca3ba01454e537b93d030d6))
+
 ## [0.2.0](https://github.com/unfunco/terraform-aws-oidc-github-audit-log/compare/v0.1.0...v0.2.0) (2027-01-01)
 
 
