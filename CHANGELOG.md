@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.2.0](https://github.com/unfunco/terraform-aws-oidc-github-audit-log/compare/v0.1.0...v0.2.0) (2027-01-01)
+
+
+### 🎉 New features
+
+* Add Athena queries for GitHub audit logs ([#10](https://github.com/unfunco/terraform-aws-oidc-github-audit-log/issues/10)) ([68419ff](https://github.com/unfunco/terraform-aws-oidc-github-audit-log/commit/68419ff1889cf3e018126d35fad8f96758d2a0a5))
+
+
+### ⚙️ Continuous integration
+
+* Label PRs on pull_request instead of pull_request_target ([#7](https://github.com/unfunco/terraform-aws-oidc-github-audit-log/issues/7)) ([9fc9e81](https://github.com/unfunco/terraform-aws-oidc-github-audit-log/commit/9fc9e814abb12c64f01a18282e5f3a623a882dd4))
+
+
+### 🧹 Miscellaneous
+
+* Upgrade unfunco/meta workflows to v0.4.2 ([#9](https://github.com/unfunco/terraform-aws-oidc-github-audit-log/issues/9)) ([56e61cb](https://github.com/unfunco/terraform-aws-oidc-github-audit-log/commit/56e61cba4b3de3297ff53dd5f22a6a2e222355a8))
+
 ## 0.1.0 (2026-12-07)
 
 ### 🎉 New features
