@@ -1,6 +1,31 @@
 // SPDX-FileCopyrightText: 2026 Daniel Morris <daniel@honestempire.com>
 // SPDX-License-Identifier: MIT
 
+output "athena_database_name" {
+  description = "The Glue database to select in Athena, or null when Athena is disabled."
+  value       = var.enable_athena ? aws_glue_catalog_database.audit_log[0].name : null
+}
+
+output "athena_named_query_ids" {
+  description = "IDs of the saved Athena queries, keyed by purpose. Empty when Athena is disabled."
+  value       = { for key, query in aws_athena_named_query.audit_log : key => query.id }
+}
+
+output "athena_query_results_bucket_name" {
+  description = "The private S3 bucket for Athena query results, or null when Athena is disabled."
+  value       = var.enable_athena ? aws_s3_bucket.athena_results[0].bucket : null
+}
+
+output "athena_table_name" {
+  description = "The Glue table to query in Athena, or null when Athena is disabled."
+  value       = var.enable_athena ? aws_glue_catalog_table.audit_log[0].name : null
+}
+
+output "athena_workgroup_name" {
+  description = "The Athena workgroup to select in the query editor, or null when Athena is disabled."
+  value       = var.enable_athena ? aws_athena_workgroup.audit_log[0].name : null
+}
+
 output "iam_role_arn" {
   description = "The ARN of the IAM role, entered as the ARN role when configuring the stream in GitHub."
   value       = aws_iam_role.github.arn

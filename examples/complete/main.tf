@@ -10,6 +10,7 @@ locals {
 module "oidc_github_audit_log" {
   source = "../.."
 
+  enable_athena                 = var.enable_athena
   enterprise_slug               = var.enterprise_slug
   github_enterprise_subdomain   = var.github_enterprise_subdomain
   iam_role_name                 = "GitHubAuditLog"

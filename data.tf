@@ -72,3 +72,25 @@ data "aws_iam_policy_document" "s3_bucket" {
     }
   }
 }
+
+data "aws_iam_policy_document" "athena_results" {
+  count = var.enable_athena ? 1 : 0
+
+  statement {
+    actions   = ["s3:*"]
+    effect    = "Deny"
+    resources = [local.athena_results_bucket_arn, format("%s/*", local.athena_results_bucket_arn)]
+    sid       = "DenyInsecureTransport"
+
+    condition {
+      test     = "Bool"
+      values   = ["false"]
+      variable = "aws:SecureTransport"
+    }
+
+    principals {
+      identifiers = ["*"]
+      type        = "*"
+    }
+  }
+}

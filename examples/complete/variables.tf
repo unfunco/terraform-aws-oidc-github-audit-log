@@ -1,6 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Daniel Morris <daniel@honestempire.com>
 // SPDX-License-Identifier: MIT
 
+variable "enable_athena" {
+  default     = false
+  description = "Create Glue and Athena resources to query the GitHub audit log."
+  type        = bool
+}
+
 variable "enterprise_slug" {
   default     = ""
   description = "Slug of the GitHub enterprise on github.com whose audit log will be streamed."
