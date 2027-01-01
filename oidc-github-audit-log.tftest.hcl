@@ -625,7 +625,7 @@ run "athena_creates_queryable_glue_table" {
       aws_glue_catalog_table.audit_log[0].parameters["classification"] == "json",
       aws_glue_catalog_table.audit_log[0].parameters["compressionType"] == "gzip",
       aws_glue_catalog_table.audit_log[0].parameters["storage.location.template"] == "s3://github-audit-log-20261121000000000000000001/$${year}/$${month}/$${day}/$${hour}/",
-      aws_glue_catalog_table.audit_log[0].parameters["projection.year.range"] == "2020,2100",
+      aws_glue_catalog_table.audit_log[0].parameters["projection.year.range"] == "2026,2100",
       aws_glue_catalog_table.audit_log[0].parameters["projection.year.digits"] == "4",
       aws_glue_catalog_table.audit_log[0].parameters["projection.month.range"] == "01,12",
       aws_glue_catalog_table.audit_log[0].parameters["projection.month.digits"] == "2",
@@ -763,7 +763,7 @@ run "athena_settings_can_be_customized" {
   variables {
     athena_bytes_scanned_cutoff_per_query = null
     athena_database_name                  = "custom_audit"
-    athena_partition_start_year           = 2026
+    athena_partition_start_year           = 2020
     athena_query_results_bucket_name      = "custom-audit-athena-results"
     athena_query_results_kms_key_arn      = "arn:aws:kms:eu-west-1:123456789012:key/1234abcd-12ab-34cd-56ef-1234567890ab"
     athena_query_results_retention_days   = 30
@@ -777,7 +777,7 @@ run "athena_settings_can_be_customized" {
   assert {
     condition = alltrue([
       aws_glue_catalog_database.audit_log[0].name == "custom_audit",
-      aws_glue_catalog_table.audit_log[0].parameters["projection.year.range"] == "2026,2100",
+      aws_glue_catalog_table.audit_log[0].parameters["projection.year.range"] == "2020,2100",
       aws_athena_workgroup.audit_log[0].name == "custom-audit",
       aws_athena_workgroup.audit_log[0].configuration[0].bytes_scanned_cutoff_per_query == null,
       aws_athena_workgroup.audit_log[0].configuration[0].result_configuration[0].encryption_configuration[0].encryption_option == "SSE_KMS",
