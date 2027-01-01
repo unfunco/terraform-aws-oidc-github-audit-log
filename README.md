@@ -16,7 +16,7 @@ GitHub Actions.
 
 ### Requirements
 
-- [Terraform] 1.9+
+- [Terraform] 1.12+
 - A GitHub Enterprise Cloud account, on github.com or on GHE.com with data
   residency, and an enterprise owner to configure the stream
 
@@ -49,14 +49,13 @@ module can be applied once per AWS account.
 
 #### Configuring the stream
 
-Applying the module is only one side of the configuration. An enterprise owner
-must also configure the stream in GitHub, under **Settings**, **Audit log**,
-**Log streaming**, by choosing **Configure stream**, **Amazon S3**, and then
-**OpenID Connect** as the authentication method. The values GitHub asks for are
-all outputs of the module.
+An enterprise owner must configure the stream in GitHub, under **Settings**,
+**Audit log**, **Log streaming**, by choosing **Configure stream**,
+**Amazon S3**, and then **OpenID Connect** as the authentication method.
+The values GitHub asks for are all outputs of the module.
 
 | GitHub   | Output             |
-|----------|--------------------|
+| -------- | ------------------ |
 | Region   | `s3_bucket_region` |
 | Bucket   | `s3_bucket_name`   |
 | ARN Role | `iam_role_arn`     |
@@ -67,13 +66,12 @@ format `YYYY/MM/DD/HH/MM/<uuid>.json.log.gz`.
 
 #### Protecting the audit log
 
-An audit log is only worth keeping if it cannot be quietly changed, so the
-bucket is created to be written once and read many times. It is versioned, and
-[S3 Object Lock] retains every object GitHub writes, for 365 days in compliance
-mode by default. Until the retention of an object has ended it cannot be
-overwritten or deleted, not by GitHub, not by an administrator, and not by the
-root user of the account. An overwrite or a delete only adds a new version or a
-delete marker on top of the original, which stays where it was.
+The bucket is created to be written once and read many times. It is versioned,
+and [S3 Object Lock] retains every object GitHub writes, for 365 days in
+compliance mode by default. Until the retention of an object has ended it cannot
+be overwritten or deleted, not by GitHub, not by an administrator, and not by
+the root user of the account. An overwrite or a delete only adds a new version
+or a delete marker on top of the original, which stays where it was.
 
 The bucket also blocks all public access, has access control lists disabled,
 refuses requests that are not made over TLS, and is encrypted at rest, with keys
@@ -110,6 +108,21 @@ module "oidc_github_audit_log" {
 A change to the retention only applies to objects written after it, the
 retention of an object is fixed when it is written.
 
+#### Querying GitHub audit logs with Athena
+
+Set `enable_athena = true` on the module. It creates a Glue database
+(`github_audit_log`) and external table (`events`), an Athena workgroup
+(`github-audit-log`), a dedicated private S3 bucket for query results,
+and five saved queries.
+
+| Saved query                                        | Purpose                                                                |
+| -------------------------------------------------- | ---------------------------------------------------------------------- |
+| `github-audit-log-recent-events`                   | Recent events, actors and repositories                                 |
+| `github-audit-log-actions-by-actor-and-repository` | Unique event counts and deliveries grouped by actor and repository     |
+| `github-audit-log-workflow-failures`               | Failed, timed out, cancelled and action-required workflow runs or jobs |
+| `github-audit-log-stream-health`                   | GitHub stream-health checks and their results                          |
+| `github-audit-log-data-quality`                    | Deliveries, unique event IDs and missing required fields               |
+
 #### Enterprise Cloud with data residency
 
 For GitHub Enterprise Cloud with data residency, set
@@ -141,47 +154,71 @@ enterprise.
 
 ### Resources
 
-| Name                                                                                                                                                                                       | Type        |
-|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------|
-| [aws_iam_openid_connect_provider.github](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_openid_connect_provider)                                          | resource    |
-| [aws_iam_role.github](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role)                                                                                | resource    |
-| [aws_iam_role_policy.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy)                                                               | resource    |
-| [aws_s3_bucket.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket)                                                                           | resource    |
-| [aws_s3_bucket_object_lock_configuration.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_object_lock_configuration)                       | resource    |
-| [aws_s3_bucket_ownership_controls.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_ownership_controls)                                     | resource    |
-| [aws_s3_bucket_policy.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_policy)                                                             | resource    |
-| [aws_s3_bucket_public_access_block.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_public_access_block)                                   | resource    |
-| [aws_s3_bucket_server_side_encryption_configuration.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_server_side_encryption_configuration) | resource    |
-| [aws_s3_bucket_versioning.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_versioning)                                                     | resource    |
-| [aws_iam_policy_document.assume_role](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document)                                                  | data source |
-| [aws_iam_policy_document.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document)                                                    | data source |
-| [aws_iam_policy_document.s3_bucket](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document)                                                    | data source |
+| Name                                                                                                                                                                                            | Type        |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| [aws_athena_named_query.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/athena_named_query)                                                              | resource    |
+| [aws_athena_workgroup.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/athena_workgroup)                                                                  | resource    |
+| [aws_glue_catalog_database.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/glue_catalog_database)                                                        | resource    |
+| [aws_glue_catalog_table.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/glue_catalog_table)                                                              | resource    |
+| [aws_iam_openid_connect_provider.github](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_openid_connect_provider)                                               | resource    |
+| [aws_iam_role.github](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role)                                                                                     | resource    |
+| [aws_iam_role_policy.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy)                                                                    | resource    |
+| [aws_s3_bucket.athena_results](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket)                                                                           | resource    |
+| [aws_s3_bucket.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket)                                                                                | resource    |
+| [aws_s3_bucket_lifecycle_configuration.athena_results](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_lifecycle_configuration)                           | resource    |
+| [aws_s3_bucket_object_lock_configuration.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_object_lock_configuration)                            | resource    |
+| [aws_s3_bucket_ownership_controls.athena_results](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_ownership_controls)                                     | resource    |
+| [aws_s3_bucket_ownership_controls.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_ownership_controls)                                          | resource    |
+| [aws_s3_bucket_policy.athena_results](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_policy)                                                             | resource    |
+| [aws_s3_bucket_policy.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_policy)                                                                  | resource    |
+| [aws_s3_bucket_public_access_block.athena_results](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_public_access_block)                                   | resource    |
+| [aws_s3_bucket_public_access_block.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_public_access_block)                                        | resource    |
+| [aws_s3_bucket_server_side_encryption_configuration.athena_results](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_server_side_encryption_configuration) | resource    |
+| [aws_s3_bucket_server_side_encryption_configuration.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_server_side_encryption_configuration)      | resource    |
+| [aws_s3_bucket_versioning.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_versioning)                                                          | resource    |
+| [aws_iam_policy_document.assume_role](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document)                                                       | data source |
+| [aws_iam_policy_document.athena_results](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document)                                                    | data source |
+| [aws_iam_policy_document.audit_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document)                                                         | data source |
+| [aws_iam_policy_document.s3_bucket](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document)                                                         | data source |
 
 ### Inputs
 
-| Name                          | Description                                                                                                                                                                                                                                                          | Type          | Default            | Required |
-|-------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------|--------------------|:--------:|
-| enterprise_slug               | Slug of the GitHub enterprise on github.com whose audit log will be streamed (e.g. acme for github.com/enterprises/acme). Case-sensitive. Leave empty when using github_enterprise_subdomain.                                                                        | `string`      | `""`               |    no    |
-| github_enterprise_subdomain   | GitHub Enterprise Cloud data residency subdomain (e.g. acme for acme.ghe.com). Leave empty to use github.com.                                                                                                                                                        | `string`      | `""`               |    no    |
-| iam_role_name                 | The name of the IAM role to be created and made assumable by GitHub audit log streaming.                                                                                                                                                                             | `string`      | `"GitHubAuditLog"` |    no    |
-| s3_bucket_name                | The name of the S3 bucket to be created to receive the audit log. Conflicts with s3_bucket_prefix. Leave both unset for a unique name beginning with github-audit-log-.                                                                                              | `string`      | `null`             |    no    |
-| s3_bucket_prefix              | Creates a unique name for the S3 bucket beginning with the given prefix. Conflicts with s3_bucket_name.                                                                                                                                                              | `string`      | `null`             |    no    |
-| s3_kms_key_arn                | The ARN of a KMS key to encrypt the audit log with, the IAM role is allowed to generate data keys from it. Leave unset to encrypt with keys managed by S3.                                                                                                           | `string`      | `null`             |    no    |
-| s3_object_lock_mode           | The Object Lock retention mode for objects written to the S3 bucket. In COMPLIANCE mode nobody, not even the root user, can delete or overwrite an object version before its retention ends. In GOVERNANCE mode principals allowed s3:BypassGovernanceRetention can. | `string`      | `"COMPLIANCE"`     |    no    |
-| s3_object_lock_retention_days | The number of days Object Lock retains each object written to the S3 bucket. In COMPLIANCE mode the retention of an object that has been written cannot be shortened or removed.                                                                                     | `number`      | `365`              |    no    |
-| tags                          | Tags to be applied to all applicable resources.                                                                                                                                                                                                                      | `map(string)` | `{}`               |    no    |
+| Name                                       | Description                                                                                                                                                                                                                                                          | Type          | Default              | Required |
+| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | -------------------- | :------: |
+| athena\_bytes\_scanned\_cutoff\_per\_query | Maximum bytes scanned per Athena query (10 GiB by default). Set to null to disable the limit. This is not a spending cap.                                                                                                                                            | `number`      | `10737418240`        |    no    |
+| athena\_database\_name                     | Name of the Glue database created for Athena. Must be unique within the account and region.                                                                                                                                                                          | `string`      | `"github_audit_log"` |    no    |
+| athena\_partition\_start\_year             | First year Athena projects for GitHub audit log partitions. Set to the first year of your stream to avoid projecting unnecessary years.                                                                                                                              | `number`      | `2026`               |    no    |
+| athena\_query\_results\_bucket\_name       | Name of the dedicated, disposable S3 bucket for Athena query results. Leave unset for a unique name beginning with github-audit-log-athena-.                                                                                                                         | `string`      | `null`               |    no    |
+| athena\_query\_results\_kms\_key\_arn      | Optional KMS key ARN to encrypt Athena query results. Leave unset to use S3-managed encryption. This is separate from the audit log KMS key.                                                                                                                         | `string`      | `null`               |    no    |
+| athena\_query\_results\_retention\_days    | Number of days to retain Athena query results, not the source audit log. The dedicated results bucket is emptied when destroyed.                                                                                                                                     | `number`      | `7`                  |    no    |
+| athena\_workgroup\_name                    | Name of the dedicated Athena workgroup. Must be unique within the account and region.                                                                                                                                                                                | `string`      | `"github-audit-log"` |    no    |
+| enable\_athena                             | Create a Glue database and table, a dedicated Athena workgroup and results bucket, and saved queries for the audit log. The GitHub IAM role remains write-only.                                                                                                      | `bool`        | `false`              |    no    |
+| enterprise\_slug                           | Slug of the GitHub enterprise on github.com whose audit log will be streamed (e.g. acme for github.com/enterprises/acme). Case-sensitive. Leave empty when using github\_enterprise\_subdomain.                                                                      | `string`      | `""`                 |    no    |
+| github\_enterprise\_subdomain              | GitHub Enterprise Cloud data residency subdomain (e.g. acme for acme.ghe.com). Leave empty to use github.com.                                                                                                                                                        | `string`      | `""`                 |    no    |
+| iam\_role\_name                            | The name of the IAM role to be created and made assumable by GitHub audit log streaming.                                                                                                                                                                             | `string`      | `"GitHubAuditLog"`   |    no    |
+| s3\_bucket\_name                           | The name of the S3 bucket to be created to receive the audit log. Conflicts with s3\_bucket\_prefix. Leave both unset for a unique name beginning with github-audit-log-.                                                                                            | `string`      | `null`               |    no    |
+| s3\_bucket\_prefix                         | Creates a unique name for the S3 bucket beginning with the given prefix. Conflicts with s3\_bucket\_name.                                                                                                                                                            | `string`      | `null`               |    no    |
+| s3\_kms\_key\_arn                          | The ARN of a KMS key to encrypt the audit log with, the IAM role is allowed to generate data keys from it. Leave unset to encrypt with keys managed by S3.                                                                                                           | `string`      | `null`               |    no    |
+| s3\_object\_lock\_mode                     | The Object Lock retention mode for objects written to the S3 bucket. In COMPLIANCE mode nobody, not even the root user, can delete or overwrite an object version before its retention ends. In GOVERNANCE mode principals allowed s3:BypassGovernanceRetention can. | `string`      | `"COMPLIANCE"`       |    no    |
+| s3\_object\_lock\_retention\_days          | The number of days Object Lock retains each object written to the S3 bucket. In COMPLIANCE mode the retention of an object that has been written cannot be shortened or removed.                                                                                     | `number`      | `365`                |    no    |
+| tags                                       | Tags to be applied to all applicable resources.                                                                                                                                                                                                                      | `map(string)` | `{}`                 |    no    |
 
 ### Outputs
 
-| Name              | Description                                                                               |
-|-------------------|-------------------------------------------------------------------------------------------|
-| iam_role_arn      | The ARN of the IAM role, entered as the ARN role when configuring the stream in GitHub.   |
-| iam_role_name     | The name of the IAM role.                                                                 |
-| oidc_provider_arn | The ARN of the OIDC provider.                                                             |
-| oidc_provider_url | The URL of the OIDC provider.                                                             |
-| s3_bucket_arn     | The ARN of the S3 bucket that receives the audit log.                                     |
-| s3_bucket_name    | The name of the S3 bucket, entered as the bucket when configuring the stream in GitHub.   |
-| s3_bucket_region  | The region of the S3 bucket, entered as the region when configuring the stream in GitHub. |
+| Name                                 | Description                                                                               |
+| ------------------------------------ | ----------------------------------------------------------------------------------------- |
+| athena\_database\_name               | The Glue database to select in Athena, or null when Athena is disabled.                   |
+| athena\_named\_query\_ids            | IDs of the saved Athena queries, keyed by purpose. Empty when Athena is disabled.         |
+| athena\_query\_results\_bucket\_name | The private S3 bucket for Athena query results, or null when Athena is disabled.          |
+| athena\_table\_name                  | The Glue table to query in Athena, or null when Athena is disabled.                       |
+| athena\_workgroup\_name              | The Athena workgroup to select in the query editor, or null when Athena is disabled.      |
+| iam\_role\_arn                       | The ARN of the IAM role, entered as the ARN role when configuring the stream in GitHub.   |
+| iam\_role\_name                      | The name of the IAM role.                                                                 |
+| oidc\_provider\_arn                  | The ARN of the OIDC provider.                                                             |
+| oidc\_provider\_url                  | The URL of the OIDC provider.                                                             |
+| s3\_bucket\_arn                      | The ARN of the S3 bucket that receives the audit log.                                     |
+| s3\_bucket\_name                     | The name of the S3 bucket, entered as the bucket when configuring the stream in GitHub.   |
+| s3\_bucket\_region                   | The region of the S3 bucket, entered as the region when configuring the stream in GitHub. |
 
 <!-- END_TF_DOCS -->
 
