@@ -32,7 +32,7 @@ role that can only write objects to that bucket.
 ```terraform
 module "oidc_github_audit_log" {
   source  = "unfunco/oidc-github-audit-log/aws"
-  version = "0.1.0"
+  version = "0.2.0"
 
   enterprise_slug = "acme"
 }
@@ -87,7 +87,7 @@ than one beginning with `github-audit-log-`.
 ```terraform
 module "oidc_github_audit_log" {
   source  = "unfunco/oidc-github-audit-log/aws"
-  version = "0.1.0"
+  version = "0.2.0"
 
   enterprise_slug               = "acme"
   s3_bucket_name                = "acme-github-audit-log"
@@ -134,7 +134,7 @@ For GitHub Enterprise Cloud with data residency, set
 ```terraform
 module "oidc_github_audit_log" {
   source  = "unfunco/oidc-github-audit-log/aws"
-  version = "0.1.0"
+  version = "0.2.0"
 
   github_enterprise_subdomain = "acme"
 }
